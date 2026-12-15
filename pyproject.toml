@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ckpt-meta-sim"
+version = "0.1.0"
+description = "CPU-only meta-tensor storage stress simulator for GDCP (Megatron & FSDP2) and Native DCP"
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "numpy>=1.26",
+    "safetensors>=0.4",
+    "torch>=2.5",
+]
+
+[project.optional-dependencies]
+# Remote PR #3 branch if not using sibling ../gdcp or GDCP_HOME
+gdcp-git = [
+    "gdtensor @ git+https://github.com/cklxx/gdcp.git@perf/strided-legacy-batching-issue-2",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.17.1",
+]
+
+[project.scripts]
+ckpt-sim = "ckpt_meta_sim.cli:main"
+miles-meta-rl = "ckpt_meta_sim.cli:main_rl"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
