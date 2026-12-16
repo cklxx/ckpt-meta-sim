@@ -118,6 +118,7 @@ class _GdcpBaseEngine:
         instrument: bool = True,
         accessor_gbps: float = 0.0,
         global_steps: int | None = None,
+        expected_scalar_step: float = 7.0,
     ) -> dict[str, Any]:
         import gdcp.adapters._megatron_optimizer as g_mopt
         import gdcp.adapters.dcp as g_dcp
@@ -156,7 +157,7 @@ class _GdcpBaseEngine:
 
         def factory(request):
             scalars = {
-                k: _scalar_bytes(torch.full_like(_local_tensor(v), 7.0))
+                k: _scalar_bytes(torch.full_like(_local_tensor(v), float(expected_scalar_step)))
                 for k, v in request.tensors.items()
                 if _local_tensor(v).device.type != "meta"
                 and _local_tensor(v).ndim == 0
@@ -440,6 +441,7 @@ class GdcpMegatronEngine(_GdcpBaseEngine):
         instrument: bool = True,
         accessor_gbps: float = 0.0,
         global_steps: int | None = None,
+        expected_scalar_step: float = 7.0,
     ) -> dict[str, Any]:
         from gdcp import MegatronCheckpointer
 
@@ -464,6 +466,7 @@ class GdcpMegatronEngine(_GdcpBaseEngine):
             instrument=instrument,
             accessor_gbps=accessor_gbps,
             global_steps=global_steps,
+            expected_scalar_step=expected_scalar_step,
         )
 
 
@@ -485,6 +488,7 @@ class GdcpFSDP2Engine(_GdcpBaseEngine):
         instrument: bool = True,
         accessor_gbps: float = 0.0,
         global_steps: int | None = None,
+        expected_scalar_step: float = 7.0,
     ) -> dict[str, Any]:
         from gdcp import FSDP2Checkpointer
 
@@ -505,6 +509,7 @@ class GdcpFSDP2Engine(_GdcpBaseEngine):
             instrument=instrument,
             accessor_gbps=accessor_gbps,
             global_steps=global_steps,
+            expected_scalar_step=expected_scalar_step,
         )
 
 

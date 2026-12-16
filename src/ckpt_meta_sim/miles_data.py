@@ -289,7 +289,7 @@ def load_cpu_tokenizer(source: Path | str | None, *, vocab_size: int) -> CpuToke
                 return CpuTokenizer(
                     vocab_size=vocab_size, backend="transformers", hf_tok=tok
                 )
-        except (ImportError, OSError, ValueError, RuntimeError) as exc:
+        except Exception as exc:
             _LOG.debug("AutoTokenizer unavailable for %s: %s", tok_dir, exc)
 
         tok_json = (
@@ -305,7 +305,7 @@ def load_cpu_tokenizer(source: Path | str | None, *, vocab_size: int) -> CpuToke
                 return CpuTokenizer(
                     vocab_size=vocab_size, backend="hf-tokenizers", hf_tok=tok
                 )
-            except (ImportError, OSError, ValueError) as exc:
+            except Exception as exc:
                 _LOG.debug("tokenizers loader unavailable for %s: %s", tok_json, exc)
             try:
                 raw = json.loads(tok_json.read_text(encoding="utf-8"))

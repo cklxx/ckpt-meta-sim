@@ -154,6 +154,7 @@ def run_worker_transfer(
 
     dist.barrier()
     t0 = perf_counter()
+    expected_scalar_step = float(cfg.get("expected_scalar_step", 7.0))
     if engine_name == "gdcp-megatron":
         stats = GdcpMegatronEngine().transfer(
             mode=mode,
@@ -171,6 +172,7 @@ def run_worker_transfer(
             instrument=instrument,
             accessor_gbps=accessor_gbps,
             global_steps=global_steps,
+            expected_scalar_step=expected_scalar_step,
         )
     elif engine_name == "gdcp-fsdp2":
         stats = GdcpFSDP2Engine().transfer(
@@ -188,6 +190,7 @@ def run_worker_transfer(
             instrument=instrument,
             accessor_gbps=accessor_gbps,
             global_steps=global_steps,
+            expected_scalar_step=expected_scalar_step,
         )
     else:
         stats = NativeDcpEngine().transfer(
