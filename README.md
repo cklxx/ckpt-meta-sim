@@ -91,3 +91,21 @@ uv run ckpt-sim compare-real \
   --real-trace-dir ./real_rl_trace \
   --sim-json ./rl_report.json
 ```
+
+## Meta-Operator Compute Substrate (`FakeTensorMode` + `FakeProcessGroup`)
+
+`ckpt_meta_sim.meta_operator` executes unmodified PyTorch/Miles training stacks (e.g. `FSDPTrainRayActor`) on pure CPU with zero GPU VRAM via nested `FakeTensorMode`, `CudaToCpuFunctionMode`, `FakeScalarDispatchMode`, `FakeProcessGroup`, header-only `safetensors` loading, and a bounded reusable DCP save staging ring (`--ring-mib`).
+
+```bash
+# Run full Miles pipeline with AgentX + KV/QueryCache + GDCP (or --trainer-mode native-meta-op)
+uv run ckpt-sim miles-full \
+  --target-root ./tmp-miles-full --engine gdcp-fsdp2 --model qwen3-4b \
+  --tp 1 --dp 2 --num-rollout 2 --save-interval 1 --kv-backend posix
+
+# Compare unmodified Miles FSDPTrainRayActor on GPU vs CPU Meta-operator with callwatch
+uv run ckpt-sim align-miles \
+  --hf-checkpoint /path/to/Qwen3-4B \
+  --target-root ./tmp-align-miles \
+  --world-size 2 --ring-mib 16 \
+  --out-json ./align_miles.json
+```

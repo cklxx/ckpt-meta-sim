@@ -35,3 +35,20 @@ def _ensure_gdcp_on_path() -> None:
 
 
 _ensure_gdcp_on_path()
+
+from .meta_operator import (  # noqa: E402
+    get_registered_meta_fake_ops,
+    install_meta_compute_hooks,
+    meta_compute_context,
+    pause_meta_modes,
+    register_meta_fake_op,
+)
+
+__all__ = [
+    "__version__",
+    "get_registered_meta_fake_ops",
+    "install_meta_compute_hooks",
+    "meta_compute_context",
+    "pause_meta_modes",
+    "register_meta_fake_op",
+]

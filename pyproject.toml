@@ -28,6 +28,7 @@ dev = [
 ckpt-sim = "ckpt_meta_sim.cli:main"
 miles-meta-rl = "ckpt_meta_sim.cli:main_rl"
 miles-meta-full = "ckpt_meta_sim.cli:main_miles_full"
+miles-meta-align = "ckpt_meta_sim.cli:main_align_miles"
 
 [tool.setuptools.packages.find]
 where = ["src"]

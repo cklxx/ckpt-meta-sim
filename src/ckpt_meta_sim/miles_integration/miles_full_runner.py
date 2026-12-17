@@ -318,6 +318,7 @@ def run_miles_full_simulation(
     simulate_sleep: bool = False,
     namespaced_radix_cache: bool = True,
     keep_artifacts: bool = True,
+    trainer_mode: str = "meta-sim",
     ray_cpus: int | None = None,
     timeout_s: float = 600.0,
 ) -> dict[str, Any]:
@@ -544,7 +545,16 @@ def run_miles_full_simulation(
         cur_pp = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = f"{sitehook_dir}:{cur_pp}" if cur_pp else sitehook_dir
         env["CKPT_META_SIM_ENABLE_MILES_SHIM"] = "1"
-        env["CKPT_META_SIM_META_TRAINER"] = "1"
+        if trainer_mode == "native-meta-op":
+            env["CKPT_META_SIM_NATIVE_META_OP"] = "1"
+            env["CKPT_META_SIM_META_TRAINER"] = "0"
+            env["CKPT_META_SIM_RING_MIB"] = str(ring_mib)
+            env["CKPT_META_SIM_SAVE_PATTERN"] = "fast" if pattern == "fast" else "zero"
+            env["TORCH_COMPILE_DISABLE"] = "1"
+            env["CUDA_VISIBLE_DEVICES"] = ""
+        else:
+            env["CKPT_META_SIM_META_TRAINER"] = "1"
+            env["CKPT_META_SIM_NATIVE_META_OP"] = "0"
         env["MILES_ACCELERATOR"] = "meta"
         env["CKPT_META_SIM_CONFIG_JSON"] = str(sim_cfg_path)
         env["CKPT_META_SIM_MILES_ROOT"] = str(resolved_miles)

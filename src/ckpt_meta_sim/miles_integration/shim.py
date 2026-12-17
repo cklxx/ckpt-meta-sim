@@ -293,11 +293,60 @@ def _install_meta_platform_and_trainer() -> None:
         mmu.available_memory = lambda: {"gpu": "0", "total_GB": 0.0, "free_GB": 0.0, "used_GB": 0.0, "allocated_GB": 0.0, "reserved_GB": 0.0}
         mmu.print_memory = lambda msg, clear_before_print=False: {}
 
-    if os.environ.get("CKPT_META_SIM_META_TRAINER") == "1":
+    if os.environ.get("CKPT_META_SIM_NATIVE_META_OP") == "1":
+        _install_native_miles_meta_op_hooks()
+    elif os.environ.get("CKPT_META_SIM_META_TRAINER") == "1":
         import miles.ray.specs.train as mrt
 
         mrt._TRAINER_ACTOR_CLASSES["fsdp"] = "ckpt_meta_sim.miles_integration.meta_trainer.MetaTrainRayActor"
         mrt._TRAINER_ACTOR_CLASSES["meta"] = "ckpt_meta_sim.miles_integration.meta_trainer.MetaTrainRayActor"
+
+
+def _install_native_miles_meta_op_hooks() -> None:
+    """Wrap unmodified Miles FSDPTrainRayActor lifecycle methods under Meta-operator compute mode."""
+    import functools
+
+    from ..meta_operator import install_meta_compute_hooks, meta_compute_context
+
+    world_size = int(os.environ.get("WORLD_SIZE") or os.environ.get("CKPT_META_SIM_RAY_GPUS") or "1")
+    local_rank = int(os.environ.get("LOCAL_RANK", "0"))
+    ring_mib = int(os.environ.get("CKPT_META_SIM_RING_MIB", "16"))
+    save_pattern = os.environ.get("CKPT_META_SIM_SAVE_PATTERN", "zero")
+    install_meta_compute_hooks(
+        world_size=world_size,
+        local_rank=local_rank,
+        ring_mib=ring_mib,
+        save_pattern=save_pattern,
+    )
+
+    try:
+        import miles.ray.train_actor as miles_train_actor  # type: ignore[import-not-found]
+        from miles.backends.fsdp_utils.actor import FSDPTrainRayActor  # type: ignore[import-not-found]
+    except Exception:
+        return
+
+    miles_train_actor.get_local_gpu_id = lambda: int(os.environ.get("LOCAL_RANK", "0"))
+    if getattr(FSDPTrainRayActor, "_ckpt_meta_sim_wrapped", False):
+        return
+    FSDPTrainRayActor._ckpt_meta_sim_wrapped = True  # type: ignore[attr-defined]
+
+    for method_name in ("init", "train", "save_model", "update_weights", "wake_up", "sleep"):
+        orig_method = getattr(FSDPTrainRayActor, method_name, None)
+        if orig_method is None:
+            continue
+
+        @functools.wraps(orig_method)
+        def _wrapped(self: Any, *a: Any, _orig: Any = orig_method, **kw: Any) -> Any:
+            install_meta_compute_hooks(
+                world_size=int(getattr(self, "world_size", world_size) or world_size),
+                local_rank=int(getattr(self, "rank", local_rank) or local_rank),
+                ring_mib=ring_mib,
+                save_pattern=save_pattern,
+            )
+            with meta_compute_context():
+                return _orig(self, *a, **kw)
+
+        setattr(FSDPTrainRayActor, method_name, _wrapped)
 
 
 def activate_miles_meta_shim() -> None:

@@ -9,6 +9,7 @@ from typing import Any
 
 from .align import compare_real_rl_trace, run_alignment
 from .miles_integration.miles_full_runner import run_miles_full_simulation
+from .miles_integration.native_fsdp_align import run_native_miles_fsdp_alignment
 from .models import PRESETS, estimate_logical_bytes, resolve_model_config
 from .runner import run_benchmark, run_rl_simulation
 
@@ -384,6 +385,12 @@ def _add_miles_full_args(p: argparse.ArgumentParser) -> None:
         action="store_false",
         default=True,
     )
+    p.add_argument(
+        "--trainer-mode",
+        default="meta-sim",
+        choices=["meta-sim", "native-meta-op"],
+        help="Trainer execution mode: lightweight MetaTrainRayActor or unmodified Miles FSDPTrainRayActor under FakeTensorMode",
+    )
     p.add_argument("--ray-cpus", type=int, default=None)
     p.add_argument("--timeout-s", type=float, default=600.0)
 
@@ -512,6 +519,23 @@ def main(argv: list[str] | None = None) -> int:
     _add_miles_full_args(p_mf)
     p_mf.set_defaults(sink="ring", pattern="fast")
 
+    p_am = sub.add_parser(
+        "align-miles",
+        help="Compare unmodified Miles FSDPTrainRayActor on GPU vs CPU Meta-operator (FakeTensorMode) with callwatch",
+    )
+    p_am.add_argument("--hf-checkpoint", type=Path, required=True)
+    p_am.add_argument("--target-root", type=Path, default=Path("tmp-align-miles"))
+    p_am.add_argument("--prompt-data", type=Path, default=None)
+    p_am.add_argument("--world-size", type=int, default=2)
+    p_am.add_argument("--mode", default="both", choices=["both", "gpu", "meta"])
+    p_am.add_argument("--keep-fp32-master", action="store_true", default=False)
+    p_am.add_argument("--ring-mib", type=int, default=16)
+    p_am.add_argument("--save-pattern", default="zero", choices=["zero", "fast"])
+    p_am.add_argument("--no-callwatch", action="store_true")
+    p_am.add_argument("--miles-pkg-root", type=Path, default=None)
+    p_am.add_argument("--timeout-s", type=float, default=1800.0)
+    p_am.add_argument("--out-json", type=Path, default=None)
+
     a = parser.parse_args(argv)
     if a.cmd == "presets":
         for name, cfg in PRESETS.items():
@@ -521,6 +545,50 @@ def main(argv: list[str] | None = None) -> int:
                 f"E={cfg.num_experts:3d} total({a.state})={est['total_bytes'] / 1e9:7.2f} GB "
                 f"(model={est['model_bytes'] / 1e9:5.2f} GB)"
             )
+        return 0
+
+    if a.cmd == "align-miles":
+        rep = run_native_miles_fsdp_alignment(
+            hf_checkpoint=a.hf_checkpoint,
+            target_root=a.target_root,
+            prompt_data=a.prompt_data,
+            world_size=a.world_size,
+            mode=a.mode,
+            keep_fp32_master=a.keep_fp32_master,
+            ring_mib=a.ring_mib,
+            save_pattern=a.save_pattern,
+            with_callwatch=not a.no_callwatch,
+            miles_pkg_root=a.miles_pkg_root,
+            timeout_s=a.timeout_s,
+        )
+        print(
+            f"\n[ckpt-sim align-miles] mode={rep['mode']} world={rep['world_size']} "
+            f"hf={rep['hf_checkpoint']} ring_mib={rep['ring_mib']}"
+        )
+        for m, info in rep["runs"].items():
+            print(
+                f"  [{m}] outcome={info['outcome']} rss={info['peak_rss_mib']}MiB "
+                f"gpu={info['gpu_peak_mib']}MiB synced={info['synced_tensors']}({info['num_weight_buckets']}b) "
+                f"timings={info['timings']} files={info['checkpoint']['num_files']} bytes={info['checkpoint']['total_bytes']}"
+            )
+        if "checkpoint_comparison" in rep:
+            cc = rep["checkpoint_comparison"]
+            print(
+                f"  [ckpt diff] shard_exact={cc['shard_bytes_exact_match']} "
+                f"gpu={cc['gpu_total_bytes']}B meta={cc['meta_total_bytes']}B all_diffs={cc['all_diffs']}"
+            )
+        for rk, cw in rep.get("callwatch_comparison", {}).items():
+            a_st = cw["all_stacks"]
+            r_st = cw["runtime_only"]
+            print(
+                f"  [callwatch {rk}] all={a_st['shared_targets']}/{a_st['gpu_targets']} "
+                f"(jaccard={a_st['stack_jaccard']}, cnt_diff={len(a_st['target_count_mismatches'])}) "
+                f"rt={r_st['shared_targets']}/{r_st['gpu_targets']} "
+                f"(jaccard={r_st['stack_jaccard']}, cnt_diff={len(r_st['target_count_mismatches'])})"
+            )
+        if a.out_json is not None:
+            a.out_json.parent.mkdir(parents=True, exist_ok=True)
+            a.out_json.write_text(json.dumps(rep, indent=2), encoding="utf-8")
         return 0
 
     if a.cmd == "compare-real" and a.sim_json is not None:
@@ -609,6 +677,7 @@ def main(argv: list[str] | None = None) -> int:
             simulate_sleep=a.simulate_sleep,
             namespaced_radix_cache=a.namespaced_radix_cache,
             keep_artifacts=a.keep_checkpoints,
+            trainer_mode=a.trainer_mode,
             ray_cpus=a.ray_cpus,
             timeout_s=a.timeout_s,
         )
@@ -825,6 +894,13 @@ def main_miles_full(argv: list[str] | None = None) -> int:
 
     args = sys.argv[1:] if argv is None else argv
     return main(["miles-full", *args])
+
+
+def main_align_miles(argv: list[str] | None = None) -> int:
+    import sys
+
+    args = sys.argv[1:] if argv is None else argv
+    return main(["align-miles", *args])
 
 
 if __name__ == "__main__":
