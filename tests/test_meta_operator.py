@@ -134,20 +134,21 @@ assert len(b1.getvalue()) == len(b2.getvalue())
 
 
 def test_custom_meta_fake_op_registry() -> None:
-    import torch_meta_ops
+    import metaops
     import ckpt_meta_sim.meta_operator as sim_meta_op
 
-    # Verify ckpt-meta-sim delegates directly to the standalone torch-meta-ops library.
-    assert sim_meta_op.install_meta_compute_hooks is torch_meta_ops.install_meta_compute_hooks
-    assert sim_meta_op.meta_compute_context is torch_meta_ops.meta_compute_context
-    assert sim_meta_op.MetaOperatorRuntime is torch_meta_ops.MetaOperatorRuntime
+    # Verify ckpt-meta-sim delegates directly to the standalone metaops library.
+    assert sim_meta_op.install_meta_compute_hooks is metaops.install_meta_compute_hooks
+    assert sim_meta_op.meta_compute_context is metaops.meta_compute_context
+    assert sim_meta_op.MetaOpsRuntime is metaops.MetaOpsRuntime
+    assert sim_meta_op.MetaMFlashKVClient is metaops.MetaMFlashKVClient
 
     def _dummy_fake(x: torch.Tensor) -> torch.Tensor:
         return torch.empty_like(x)
 
     register_meta_fake_op("ckpt_meta_sim_test::noop", _dummy_fake)
     assert "ckpt_meta_sim_test::noop" in get_registered_meta_fake_ops()
-    assert "ckpt_meta_sim_test::noop" in torch_meta_ops.get_registered_meta_ops()
+    assert "ckpt_meta_sim_test::noop" in metaops.get_registered_meta_ops()
 
 
 def test_native_fsdp_align_comparison_helpers(tmp_path: Path) -> None:

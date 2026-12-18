@@ -1,27 +1,47 @@
-"""Meta-operator compute substrate adapter backed by the standalone ``torch-meta-ops`` library.
+"""Meta-operator compute & GPU simulation adapter backed by the standalone ``metaops`` library.
 
-See https://github.com/cklxx/torch-meta-ops for the full Meta-operator library implementation
-(nested FakeTensor/CUDA/Scalar dispatch modes, custom Meta kernels, virtual CUDA runtime,
-dual-backend Gloo + FakeProcessGroup distributed proxy, and zero-memory storage hooks).
+See https://github.com/cklxx/metaops for the full library covering non-native GPU kernels
+(sgl_kernel, vLLM _C, FlashInfer, Triton, DeepGEMM/EP, FlashAttention), GPUDirect KV links
+(MFlashKV, KvikIO/cuFile, NIXL), and Residual-Roofline + H20-calibrated GPU simulation.
 """
 
 from __future__ import annotations
 
-from torch_meta_ops import (
+from metaops import (
+    ALL_KERNEL_LIBRARIES,
+    CalibrationProfile,
+    ClockMode,
     CudaToCpuFunctionMode,
     FakeScalarDispatchMode,
+    HardwareProfile,
+    MFlashKVStats,
+    MetaBatchDecodeWithPagedKVCacheWrapper,
+    MetaBatchMLAPagedAttentionWrapper,
+    MetaBatchPrefillWithPagedKVCacheWrapper,
+    MetaBatchPrefillWithRaggedKVCacheWrapper,
+    MetaCuFile,
+    MetaDeepEPBuffer,
+    MetaMFlashKVClient,
+    MetaNIXLAgent,
     MetaOpStats,
     MetaOperatorRuntime,
     MetaOpsConfig,
+    MetaOpsRuntime,
     MetaRMSNorm,
+    OpCost,
+    RooflineEstimator,
+    SimulationClock,
+    build_simulation_clock,
     de_fake_tree,
+    get_active_clock,
     get_config,
-    get_installed_module_shims,
+    get_hardware_profile,
     get_registered_meta_ops,
     get_staging_tensor,
-    install_builtin_custom_op_shims,
     install_meta_compute_hooks,
+    install_triton_interceptor,
     is_meta_paused,
+    load_builtin_calibration,
     meta_compute_context,
     meta_flash_attn_func,
     meta_flash_attn_kvpacked_func,
@@ -33,35 +53,60 @@ from torch_meta_ops import (
     meta_rms_norm,
     meta_rotary_emb,
     meta_swiglu,
+    patch_gpudirect_kv,
+    patch_libraries,
     pause_meta_modes,
     register_meta_op,
+    register_triton_meta,
     update_config,
 )
 
 # Backward-compatible aliases kept for existing ckpt-meta-sim callers & tests.
 register_meta_fake_op = register_meta_op
 get_registered_meta_fake_ops = get_registered_meta_ops
+install_builtin_custom_op_shims = patch_libraries
 _get_staging_tensor = get_staging_tensor
 _de_fake_tree = de_fake_tree
 
 __all__ = [
+    "ALL_KERNEL_LIBRARIES",
+    "CalibrationProfile",
+    "ClockMode",
     "CudaToCpuFunctionMode",
     "FakeScalarDispatchMode",
+    "HardwareProfile",
+    "MFlashKVStats",
+    "MetaBatchDecodeWithPagedKVCacheWrapper",
+    "MetaBatchMLAPagedAttentionWrapper",
+    "MetaBatchPrefillWithPagedKVCacheWrapper",
+    "MetaBatchPrefillWithRaggedKVCacheWrapper",
+    "MetaCuFile",
+    "MetaDeepEPBuffer",
+    "MetaMFlashKVClient",
+    "MetaNIXLAgent",
     "MetaOpStats",
     "MetaOperatorRuntime",
     "MetaOpsConfig",
+    "MetaOpsRuntime",
     "MetaRMSNorm",
+    "OpCost",
+    "RooflineEstimator",
+    "SimulationClock",
     "_de_fake_tree",
     "_get_staging_tensor",
+    "build_simulation_clock",
     "de_fake_tree",
+    "get_active_clock",
     "get_config",
-    "get_installed_module_shims",
+    "get_hardware_profile",
     "get_registered_meta_fake_ops",
     "get_registered_meta_ops",
     "get_staging_tensor",
     "install_builtin_custom_op_shims",
     "install_meta_compute_hooks",
+    "install_triton_interceptor",
     "is_meta_paused",
+    "load_builtin_calibration",
     "meta_compute_context",
     "meta_flash_attn_func",
     "meta_flash_attn_kvpacked_func",
@@ -73,8 +118,11 @@ __all__ = [
     "meta_rms_norm",
     "meta_rotary_emb",
     "meta_swiglu",
+    "patch_gpudirect_kv",
+    "patch_libraries",
     "pause_meta_modes",
     "register_meta_fake_op",
     "register_meta_op",
+    "register_triton_meta",
     "update_config",
 ]

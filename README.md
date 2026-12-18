@@ -92,9 +92,9 @@ uv run ckpt-sim compare-real \
   --sim-json ./rl_report.json
 ```
 
-## Meta-Operator Compute Substrate (`torch-meta-ops`)
+## Meta-Operator Compute & GPU Simulation Substrate (`metaops`)
 
-`ckpt_meta_sim.meta_operator` integrates the standalone [`torch-meta-ops`](https://github.com/cklxx/torch-meta-ops) Meta-operator library (auto-discovered from installed packages, `TORCH_META_OPS_HOME`, or sibling `../torch-meta-ops`), executing unmodified PyTorch/Miles training stacks (e.g. `FSDPTrainRayActor`) on pure CPU with zero GPU VRAM via nested `FakeTensorMode`, `CudaToCpuFunctionMode`, `FakeScalarDispatchMode`, `FakeProcessGroup`, built-in GPU kernel meta shims (`flash_attn`, `liger_kernel`, `apex`, `transformer_engine`), header-only `safetensors` loading, and a bounded reusable DCP save staging ring (`--ring-mib`).
+`ckpt_meta_sim.meta_operator` integrates the standalone [`metaops`](https://github.com/cklxx/metaops) library (auto-discovered from installed packages, `METAOPS_HOME`, or sibling `../metaops`), executing unmodified PyTorch/SGLang/vLLM/Miles stacks on pure CPU with zero GPU VRAM via nested `FakeTensorMode` + `FakeProcessGroup`, Meta-ized non-native kernels (`sgl_kernel`, `vllm._C`, `flashinfer`, `triton`, `deep_gemm`/`deep_ep`), GPUDirect KV storage links (`MFlashKV`, `KvikIO/cuFile`, `NIXL`), Residual-Roofline + H20-calibrated GPU timing simulation, and a bounded reusable DCP save staging ring (`--ring-mib`).
 
 ```bash
 # Run full Miles pipeline with AgentX + KV/QueryCache + GDCP (or --trainer-mode native-meta-op)

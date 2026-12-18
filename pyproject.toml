@@ -9,10 +9,10 @@ description = "CPU-only meta-tensor storage stress simulator for GDCP (Megatron 
 readme = "README.md"
 requires-python = ">=3.10,<3.14"
 dependencies = [
+    "metaops @ git+https://github.com/cklxx/metaops.git@main",
     "numpy>=1.26",
     "safetensors>=0.4",
     "torch>=2.5",
-    "torch-meta-ops @ git+https://github.com/cklxx/torch-meta-ops.git@main",
 ]
 
 [project.optional-dependencies]

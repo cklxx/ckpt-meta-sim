@@ -34,23 +34,23 @@ def _ensure_gdcp_on_path() -> None:
             return
 
 
-def _ensure_torch_meta_ops_on_path() -> None:
+def _ensure_metaops_on_path() -> None:
     try:
-        import torch_meta_ops
+        import metaops
 
-        if getattr(torch_meta_ops, "__file__", None):
+        if getattr(metaops, "__file__", None):
             return
     except ModuleNotFoundError:
         pass
-    sys.modules.pop("torch_meta_ops", None)
+    sys.modules.pop("metaops", None)
     candidates: list[Path] = []
-    if env_home := os.environ.get("TORCH_META_OPS_HOME"):
+    if env_home := os.environ.get("METAOPS_HOME"):
         base = Path(env_home)
         candidates.extend([base / "src", base])
-    sibling = Path(__file__).resolve().parents[3] / "torch-meta-ops"
+    sibling = Path(__file__).resolve().parents[3] / "metaops"
     candidates.extend([sibling / "src", sibling])
     for cand in candidates:
-        if (cand / "torch_meta_ops" / "__init__.py").is_file():
+        if (cand / "metaops" / "__init__.py").is_file():
             text = str(cand)
             if text not in sys.path:
                 sys.path.insert(0, text)
@@ -58,27 +58,40 @@ def _ensure_torch_meta_ops_on_path() -> None:
 
 
 _ensure_gdcp_on_path()
-_ensure_torch_meta_ops_on_path()
+_ensure_metaops_on_path()
 
 from .meta_operator import (  # noqa: E402
+    ClockMode,
+    MetaCuFile,
+    MetaMFlashKVClient,
+    MetaNIXLAgent,
     MetaOpStats,
     MetaOperatorRuntime,
     MetaOpsConfig,
+    MetaOpsRuntime,
+    SimulationClock,
     get_registered_meta_fake_ops,
     get_registered_meta_ops,
     install_builtin_custom_op_shims,
     install_meta_compute_hooks,
     meta_compute_context,
     meta_op,
+    patch_libraries,
     pause_meta_modes,
     register_meta_fake_op,
     register_meta_op,
 )
 
 __all__ = [
+    "ClockMode",
+    "MetaCuFile",
+    "MetaMFlashKVClient",
+    "MetaNIXLAgent",
     "MetaOpStats",
     "MetaOperatorRuntime",
     "MetaOpsConfig",
+    "MetaOpsRuntime",
+    "SimulationClock",
     "__version__",
     "get_registered_meta_fake_ops",
     "get_registered_meta_ops",
@@ -86,6 +99,7 @@ __all__ = [
     "install_meta_compute_hooks",
     "meta_compute_context",
     "meta_op",
+    "patch_libraries",
     "pause_meta_modes",
     "register_meta_fake_op",
     "register_meta_op",

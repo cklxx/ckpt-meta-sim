@@ -303,22 +303,27 @@ def _install_meta_platform_and_trainer() -> None:
 
 
 def _install_native_miles_meta_op_hooks() -> None:
-    """Wrap unmodified Miles FSDPTrainRayActor lifecycle methods via ``torch-meta-ops``."""
-    from ..meta_operator import MetaOperatorRuntime, MetaOpsConfig
+    """Wrap unmodified Miles FSDPTrainRayActor lifecycle methods via ``metaops``."""
+    from ..meta_operator import ALL_KERNEL_LIBRARIES, ClockMode, MetaOpsConfig, MetaOpsRuntime
 
     world_size = int(os.environ.get("WORLD_SIZE") or os.environ.get("CKPT_META_SIM_RAY_GPUS") or "1")
     local_rank = int(os.environ.get("LOCAL_RANK", "0"))
     ring_mib = int(os.environ.get("CKPT_META_SIM_RING_MIB", "16"))
     save_pattern = os.environ.get("CKPT_META_SIM_SAVE_PATTERN", "zero")
+    gpu_profile = os.environ.get("CKPT_META_SIM_GPU_PROFILE", "h20")
+    clock_mode = ClockMode(os.environ.get("CKPT_META_SIM_CLOCK_MODE", "virtual").lower())
     enable_custom_shims = os.environ.get("CKPT_META_SIM_CUSTOM_OP_SHIMS", "0") == "1"
 
-    runtime = MetaOperatorRuntime(
+    runtime = MetaOpsRuntime(
         MetaOpsConfig(
             world_size=world_size,
             local_rank=local_rank,
+            gpu_profile=gpu_profile,
+            clock_mode=clock_mode,
             ring_mib=ring_mib,
             save_pattern=save_pattern,
-            enable_custom_op_shims=enable_custom_shims,
+            enable_triton_hook=enable_custom_shims,
+            enable_kernel_patches=ALL_KERNEL_LIBRARIES if enable_custom_shims else (),
         )
     )
     runtime.install()
