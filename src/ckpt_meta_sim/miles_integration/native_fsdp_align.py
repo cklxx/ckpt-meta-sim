@@ -134,7 +134,7 @@ def compare_checkpoint_dirs(gpu_ckpt: dict[str, Any], meta_ckpt: dict[str, Any])
         mv = m_files.get(k)
         if gv != mv:
             diffs[k] = {"gpu": gv, "meta": mv, "diff": (mv - gv) if (gv is not None and mv is not None) else None}
-            if not k.endswith(".metadata") and not k.startswith("events/"):
+            if not k.endswith(".metadata") and not k.endswith("/meta.json") and k != "meta.json" and not k.startswith("events/"):
                 shard_diffs[k] = diffs[k]
     return {
         "gpu_total_bytes": int(gpu_ckpt.get("total_bytes", 0)),
@@ -180,6 +180,9 @@ def run_native_miles_fsdp_alignment(
     for run_mode in modes_to_run:
         work_dir = target_root / f"work_{run_mode}"
         ckpt_dir = work_dir / "checkpoints"
+        if work_dir.exists():
+            shutil.rmtree(work_dir)
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
         env = os.environ.copy()
         if run_mode == "meta":
             env["CUDA_VISIBLE_DEVICES"] = ""
@@ -377,8 +380,6 @@ def _worker_main() -> None:
     report_dir = Path(sim_args.sim_report_dir)
     ckpt_dir = work_dir / "checkpoints"
     if rank == 0:
-        if work_dir.exists():
-            shutil.rmtree(work_dir)
         work_dir.mkdir(parents=True, exist_ok=True)
         report_dir.mkdir(parents=True, exist_ok=True)
         ckpt_dir.mkdir(parents=True, exist_ok=True)
