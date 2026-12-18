@@ -12,6 +12,7 @@ dependencies = [
     "numpy>=1.26",
     "safetensors>=0.4",
     "torch>=2.5",
+    "torch-meta-ops @ git+https://github.com/cklxx/torch-meta-ops.git@main",
 ]
 
 [project.optional-dependencies]

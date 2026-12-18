@@ -92,9 +92,9 @@ uv run ckpt-sim compare-real \
   --sim-json ./rl_report.json
 ```
 
-## Meta-Operator Compute Substrate (`FakeTensorMode` + `FakeProcessGroup`)
+## Meta-Operator Compute Substrate (`torch-meta-ops`)
 
-`ckpt_meta_sim.meta_operator` executes unmodified PyTorch/Miles training stacks (e.g. `FSDPTrainRayActor`) on pure CPU with zero GPU VRAM via nested `FakeTensorMode`, `CudaToCpuFunctionMode`, `FakeScalarDispatchMode`, `FakeProcessGroup`, header-only `safetensors` loading, and a bounded reusable DCP save staging ring (`--ring-mib`).
+`ckpt_meta_sim.meta_operator` integrates the standalone [`torch-meta-ops`](https://github.com/cklxx/torch-meta-ops) Meta-operator library (auto-discovered from installed packages, `TORCH_META_OPS_HOME`, or sibling `../torch-meta-ops`), executing unmodified PyTorch/Miles training stacks (e.g. `FSDPTrainRayActor`) on pure CPU with zero GPU VRAM via nested `FakeTensorMode`, `CudaToCpuFunctionMode`, `FakeScalarDispatchMode`, `FakeProcessGroup`, built-in GPU kernel meta shims (`flash_attn`, `liger_kernel`, `apex`, `transformer_engine`), header-only `safetensors` loading, and a bounded reusable DCP save staging ring (`--ring-mib`).
 
 ```bash
 # Run full Miles pipeline with AgentX + KV/QueryCache + GDCP (or --trainer-mode native-meta-op)
